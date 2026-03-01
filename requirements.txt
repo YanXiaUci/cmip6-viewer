@@ -1,0 +1,17 @@
+# CMIP6 Viewer — Python dependencies
+# Install with:  pip install -r requirements.txt
+#
+# Python >= 3.9 required.  Tested on macOS (Apple Silicon & Intel) and Linux.
+
+intake>=0.7
+intake-esm>=2023.11
+xarray>=2023.1
+zarr>=2.16,<3
+dask[array]>=2023.1
+gcsfs>=2023.1
+fsspec>=2023.1
+scipy>=1.10
+numpy>=1.24
+matplotlib>=3.7
+cartopy>=0.22
+cmocean>=3.0

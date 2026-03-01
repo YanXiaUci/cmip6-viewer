@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌊 CMIP6 Ocean Viewer</title>
+<style>
+:root {
+  --bg:#0f1923; --card:#1a2535; --card2:#212f42; --border:#2a3a50;
+  --accent:#3b9eca; --accent2:#2dd4bf; --text:#e2e8f0; --muted:#94a3b8;
+  --success:#22c55e; --warn:#f59e0b; --danger:#ef4444; --r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;display:flex;min-height:100vh}
+
+/* Sidebar */
+.sidebar{width:270px;flex-shrink:0;background:var(--card);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;height:100vh;position:sticky;top:0;overflow:hidden}
+.logo{padding:18px 16px 12px;border-bottom:1px solid var(--border)}
+.logo h1{font-size:1.05rem;font-weight:700;color:var(--accent)}
+.logo p{font-size:.7rem;color:var(--muted);margin-top:2px}
+.nav{padding:8px 0}
+.nav-label{padding:8px 16px 4px;font-size:.65rem;font-weight:700;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--muted)}
+.nav-btn{display:flex;align-items:center;gap:10px;width:100%;padding:9px 16px;border:none;
+  background:none;color:var(--text);cursor:pointer;font-size:.88rem;text-align:left;
+  border-right:3px solid transparent;transition:background .15s}
+.nav-btn:hover{background:rgba(59,158,202,.1)}
+.nav-btn.active{background:rgba(59,158,202,.18);color:var(--accent);font-weight:600;
+  border-right-color:var(--accent)}
+.var-tabs{border-top:1px solid var(--border);padding:8px 0}
+.var-tab{display:flex;align-items:center;justify-content:space-between;padding:7px 16px;
+  cursor:pointer;font-size:.82rem;color:var(--muted);transition:background .12s}
+.var-tab:hover{background:rgba(59,158,202,.08);color:var(--text)}
+.var-tab.active{background:rgba(59,158,202,.15);color:var(--accent2);font-weight:600}
+.var-badge{font-size:.65rem;padding:2px 6px;border-radius:10px;background:rgba(34,197,94,.15);color:var(--success)}
+.search-box{margin:8px 10px}
+.search-box input{width:100%;padding:7px 10px;background:var(--bg);border:1px solid var(--border);
+  border-radius:6px;color:var(--text);font-size:.82rem;outline:none}
+.search-box input:focus{border-color:var(--accent)}
+.model-list{flex:1;overflow-y:auto;padding-bottom:12px}
+.model-item{padding:7px 16px 7px 24px;cursor:pointer;font-size:.82rem;color:var(--muted);
+  display:flex;align-items:center;gap:8px;transition:background .1s}
+.model-item:hover{background:rgba(59,158,202,.08);color:var(--text)}
+.model-item.active{background:rgba(59,158,202,.18);color:var(--accent2);font-weight:600}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--success);flex-shrink:0}
+
+/* Main */
+.main{flex:1;padding:24px;overflow-y:auto;min-width:0}
+.page{display:none}.page.active{display:block}
+
+/* Map view */
+.map-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;gap:12px}
+.map-title{font-size:1.15rem;font-weight:700}
+.map-sub{font-size:.78rem;color:var(--muted);margin-top:3px}
+.badges{display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap}
+.badge{padding:3px 9px;border-radius:20px;font-size:.7rem;font-weight:600}
+.badge-blue{background:rgba(59,158,202,.2);color:var(--accent)}
+.badge-green{background:rgba(34,197,94,.15);color:var(--success)}
+.badge-orange{background:rgba(245,158,11,.15);color:var(--warn)}
+.btn{padding:7px 14px;border-radius:7px;border:1px solid var(--accent);
+  background:rgba(59,158,202,.1);color:var(--accent);font-size:.82rem;cursor:pointer;
+  transition:all .15s;text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:rgba(59,158,202,.25)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-success{border-color:var(--success);background:rgba(34,197,94,.1);color:var(--success)}
+.btn-success:hover{background:rgba(34,197,94,.22)}
+.exp-btn{font-size:.78rem;padding:5px 12px;border-radius:20px}
+.exp-btn.active{background:rgba(56,189,248,.2);border-color:var(--accent);color:var(--accent);font-weight:700}
+.btn-danger{border-color:var(--danger);background:rgba(239,68,68,.1);color:var(--danger)}
+
+.map-img{width:100%;border-radius:var(--r);border:1px solid var(--border);cursor:zoom-in;
+  transition:transform .2s;display:none}
+.map-img.zoomed{cursor:zoom-out;transform:scale(1.012);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.placeholder{background:var(--card);border:2px dashed var(--border);border-radius:var(--r);
+  padding:70px;text-align:center;color:var(--muted)}
+.placeholder .icon{font-size:3rem;margin-bottom:14px}
+
+.nav-arrows{display:flex;gap:8px;margin-top:12px;align-items:center}
+.arr-btn{padding:7px 16px;border-radius:7px;border:1px solid var(--border);background:var(--card);
+  color:var(--text);cursor:pointer;font-size:.85rem;transition:all .15s}
+.arr-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+.stats{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.stat{flex:1;min-width:100px;background:var(--card);border:1px solid var(--border);
+  border-radius:8px;padding:10px 14px}
+.stat-label{font-size:.67rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.stat-val{font-size:.95rem;font-weight:700;margin-top:3px}
+
+/* Grid view */
+.model-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;margin-top:16px}
+.grid-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  overflow:hidden;cursor:pointer;transition:border-color .15s,transform .15s}
+.grid-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.grid-img{width:100%;display:block}
+.grid-label{padding:7px 12px;font-size:.82rem;font-weight:600}
+
+/* Download tab */
+.dl-panel{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+@media(max-width:900px){.dl-panel{grid-template-columns:1fr}}
+
+.var-selector{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:16px}
+.var-card{background:var(--bg);border:2px solid var(--border);border-radius:8px;padding:12px;
+  cursor:pointer;transition:all .15s}
+.var-card:hover{border-color:var(--accent)}
+.var-card.selected{border-color:var(--accent2);background:rgba(45,212,191,.07)}
+.var-card.has-data{border-color:rgba(34,197,94,.4)}
+.var-card-name{font-size:.95rem;font-weight:700;color:var(--accent)}
+.var-card-desc{font-size:.72rem;color:var(--muted);margin-top:3px;line-height:1.3}
+.var-card-unit{font-size:.68rem;color:var(--accent2);margin-top:5px}
+.var-card-status{font-size:.67rem;margin-top:6px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:18px;margin-bottom:16px}
+.card-title{font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--muted);margin-bottom:12px}
+
+.model-select{width:100%;padding:8px 10px;background:var(--bg);border:1px solid var(--border);
+  border-radius:7px;color:var(--text);font-size:.85rem;outline:none;margin-bottom:10px}
+.model-select option{background:var(--bg)}
+
+.log-box{background:#080e18;border:1px solid var(--border);border-radius:8px;padding:12px 14px;
+  height:320px;overflow-y:auto;font-family:'Courier New',monospace;font-size:.78rem;
+  color:#7dd3fc;white-space:pre-wrap;word-break:break-word}
+
+.progress-bar-wrap{background:var(--border);border-radius:4px;height:6px;margin:10px 0}
+.progress-bar{background:var(--accent);height:6px;border-radius:4px;width:0;transition:width .4s}
+
+.result-badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.result-badge{padding:5px 12px;border-radius:6px;font-size:.8rem;font-weight:600}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--muted)}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="logo">
+    <h1>🌊 CMIP6 Ocean Viewer</h1>
+    <p>Pangeo · 1°×1° regridded · Historical 2000</p>
+  </div>
+
+  <div class="nav">
+    <div class="nav-label">Pages</div>
+    <button class="nav-btn active" onclick="showPage('viewer')" id="nav-viewer">🗺️ &nbsp;View Maps</button>
+    <button class="nav-btn" onclick="showPage('grid')"   id="nav-grid">⊞ &nbsp;All Models</button>
+    <button class="nav-btn" onclick="showPage('download')" id="nav-download">📥 &nbsp;Download Variables</button>
+  </div>
+
+  <div class="var-tabs" id="var-tabs">
+    <div class="nav-label">Downloaded Variables</div>
+    <!-- filled by JS -->
+  </div>
+
+  <div class="search-box">
+    <input type="text" id="model-search" placeholder="Search models…" oninput="filterModels(this.value)">
+  </div>
+  <div class="model-list" id="model-list">
+    <div style="padding:16px;color:var(--muted);font-size:.82rem">Loading…</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- ═══ PAGE: MAP VIEWER ═══ -->
+  <div class="page active" id="page-viewer">
+    <div class="map-header">
+      <div>
+        <div class="map-title" id="view-title">Select a model →</div>
+        <div class="map-sub"   id="view-sub">Click a model in the sidebar to display its map</div>
+      </div>
+      <div class="badges">
+        <span class="badge badge-blue">Historical 2000</span>
+        <span class="badge badge-green" id="badge-res" style="display:none">1°×1°</span>
+        <a id="dl-link" class="btn" href="#" download style="display:none">⬇ Save PNG</a>
+      </div>
+    </div>
+
+    <div id="map-placeholder" class="placeholder">
+      <div class="icon">🌊</div>
+      <div style="font-size:1rem;font-weight:600;margin-bottom:6px">Select a model from the sidebar</div>
+      <div style="font-size:.82rem">Use the sidebar to browse models, or switch to <strong>Download Variables</strong> to add more data.</div>
+    </div>
+    <img id="main-map" class="map-img" src="" alt="" onclick="this.classList.toggle('zoomed')">
+
+    <div class="nav-arrows">
+      <button class="arr-btn" onclick="prevModel()">← Prev</button>
+      <button class="arr-btn" onclick="nextModel()">Next →</button>
+      <span id="model-counter" style="color:var(--muted);font-size:.82rem;padding:0 10px"></span>
+      <span id="status-badge"></span>
+    </div>
+    <div class="stats" id="stats" style="display:none">
+      <div class="stat"><div class="stat-label">Variable</div><div class="stat-val" id="stat-var">—</div></div>
+      <div class="stat"><div class="stat-label">Model</div><div class="stat-val" id="stat-model">—</div></div>
+      <div class="stat"><div class="stat-label">Grid</div><div class="stat-val">1°×1°</div></div>
+      <div class="stat"><div class="stat-label">Period</div><div class="stat-val">2000 (12 mo)</div></div>
+      <div class="stat"><div class="stat-label">Regrid</div><div class="stat-val" style="font-size:.8rem">Bilinear</div></div>
+    </div>
+  </div>
+
+  <!-- ═══ PAGE: GRID ═══ -->
+  <div class="page" id="page-grid">
+    <div class="map-header">
+      <div>
+        <div class="map-title" id="grid-title">All Models — thetao Surface</div>
+        <div class="map-sub">Click any card to open the full map</div>
+      </div>
+      <div class="badges"><span class="badge badge-blue">Robinson projection</span></div>
+    </div>
+    <div class="model-grid" id="model-grid"></div>
+  </div>
+
+  <!-- ═══ PAGE: DOWNLOAD ═══ -->
+  <div class="page" id="page-download">
+    <div class="map-header">
+      <div>
+        <div class="map-title">📥 Download Variables from Pangeo</div>
+        <div class="map-sub">Select a variable · choose models · click Download</div>
+      </div>
+    </div>
+
+    <div class="dl-panel">
+      <!-- Left: variable + model selector -->
+      <div>
+
+        <!-- ① Experiment -->
+        <div class="card">
+          <div class="card-title">① Select Experiment</div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px" id="exp-btn-group">
+            <!-- filled by JS -->
+          </div>
+          <div style="font-size:.76rem;color:var(--muted);margin-top:8px" id="exp-hint"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">② Select Variable</div>
+          <div class="var-selector" id="dl-var-selector">
+            <!-- filled by JS -->
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">③ Choose Models</div>
+          <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+            <button class="btn" onclick="queryModels()" id="query-btn">🔍 Query Pangeo catalog</button>
+            <button class="btn" onclick="selectAllModels()" id="sel-all-btn" style="display:none">Select All</button>
+            <button class="btn" onclick="clearModelSel()" id="clr-btn" style="display:none">Clear</button>
+          </div>
+          <div id="model-query-status" style="font-size:.8rem;color:var(--muted);margin-bottom:8px"></div>
+          <select id="dl-model-select" class="model-select" multiple size="10" style="display:none">
+          </select>
+          <div style="font-size:.75rem;color:var(--muted);margin-top:4px" id="model-hint">
+            Hold Ctrl (Windows) or ⌘ (Mac) to select multiple. Leave empty = download all.
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">④ Options</div>
+
+          <!-- Year range -->
+          <div style="margin-bottom:12px">
+            <div style="font-size:.82rem;color:var(--muted);margin-bottom:6px;font-weight:600">Year range (CMIP6 historical: 1850–2014)</div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <label style="font-size:.82rem;display:flex;align-items:center;gap:6px">
+                From
+                <input type="number" id="year-start" value="2000" min="1850" max="2014" step="1"
+                  style="width:75px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);
+                         background:var(--card);color:var(--text);font-size:.85rem;text-align:center">
+              </label>
+              <label style="font-size:.82rem;display:flex;align-items:center;gap:6px">
+                To
+                <input type="number" id="year-end" value="2000" min="1850" max="2014" step="1"
+                  style="width:75px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);
+                         background:var(--card);color:var(--text);font-size:.85rem;text-align:center">
+              </label>
+              <span style="font-size:.75rem;color:var(--muted)">(more years = larger files)</span>
+            </div>
+          </div>
+
+          <label style="display:flex;align-items:center;gap:8px;font-size:.85rem;cursor:pointer">
+            <input type="checkbox" id="skip-existing" checked style="width:15px;height:15px">
+            Skip already-downloaded models
+          </label>
+        </div>
+
+        <button class="btn btn-success" id="dl-btn" onclick="startDownload()" disabled
+                style="width:100%;justify-content:center;padding:12px;font-size:.95rem;font-weight:700">
+          🚀 Download + Regrid + Plot
+        </button>
+      </div>
+
+      <!-- Right: log + progress -->
+      <div>
+        <div class="card" style="height:100%">
+          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+            <span>Live Progress</span>
+            <button class="btn" onclick="clearLog()" style="padding:3px 10px;font-size:.72rem">Clear</button>
+          </div>
+          <div class="progress-bar-wrap"><div class="progress-bar" id="prog-bar"></div></div>
+          <div id="prog-status" style="font-size:.78rem;color:var(--muted);margin-bottom:8px;min-height:18px"></div>
+          <div class="log-box" id="log-box">Ready. Select a variable and click Download.\n</div>
+          <div class="result-badges" id="result-badges" style="display:none"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Variable reference table -->
+    <div class="card" style="margin-top:4px">
+      <div class="card-title">Available CMIP6 Variables (Ocean · Sea Ice · Atmosphere)</div>
+      <table style="width:100%;border-collapse:collapse;font-size:.84rem" id="var-table">
+        <thead><tr style="border-bottom:1px solid var(--border);color:var(--muted);text-align:left">
+          <th style="padding:8px 10px">Variable</th>
+          <th style="padding:8px 10px">Description</th>
+          <th style="padding:8px 10px">Unit</th>
+          <th style="padding:8px 10px">Table</th>
+          <th style="padding:8px 10px">Category</th>
+          <th style="padding:8px 10px">Status</th>
+        </tr></thead>
+        <tbody id="var-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+const API = 'http://localhost:8080';
+const VAR_INFO = {
+  // Ocean
+  thetao: {desc:'Sea Water Potential Temperature', unit:'°C',       table:'Omon',  cat:'ocean'},
+  tos:    {desc:'Sea Surface Temperature',         unit:'°C',       table:'Omon',  cat:'ocean'},
+  sos:    {desc:'Sea Surface Salinity',            unit:'PSU',      table:'Omon',  cat:'ocean'},
+  so:     {desc:'Sea Water Salinity (3-D)',        unit:'PSU',      table:'Omon',  cat:'ocean'},
+  uo:     {desc:'Eastward Sea Water Velocity',     unit:'m/s',      table:'Omon',  cat:'ocean'},
+  vo:     {desc:'Northward Sea Water Velocity',    unit:'m/s',      table:'Omon',  cat:'ocean'},
+  zos:    {desc:'Sea Surface Height',              unit:'m',        table:'Omon',  cat:'ocean'},
+  mlotst: {desc:'Mixed Layer Thickness',           unit:'m',        table:'Omon',  cat:'ocean'},
+  hfds:   {desc:'Heat Flux at Sea Surface',        unit:'W/m²',     table:'Omon',  cat:'ocean'},
+  // Sea Ice
+  siconc: {desc:'Sea Ice Area Fraction',           unit:'fraction', table:'SImon', cat:'ice'},
+  sithick:{desc:'Sea Ice Thickness',               unit:'m',        table:'SImon', cat:'ice'},
+  // Atmosphere
+  tas:    {desc:'Near-Surface Air Temperature',    unit:'K',        table:'Amon',  cat:'atmos'},
+  pr:     {desc:'Precipitation',                   unit:'kg/m²/s',  table:'Amon',  cat:'atmos'},
+  psl:    {desc:'Sea Level Pressure',              unit:'Pa',       table:'Amon',  cat:'atmos'},
+  ua:     {desc:'Eastward Wind (3-D)',             unit:'m/s',      table:'Amon',  cat:'atmos'},
+  va:     {desc:'Northward Wind (3-D)',            unit:'m/s',      table:'Amon',  cat:'atmos'},
+  huss:   {desc:'Near-Surface Specific Humidity',  unit:'kg/kg',    table:'Amon',  cat:'atmos'},
+  clt:    {desc:'Total Cloud Cover',               unit:'%',        table:'Amon',  cat:'atmos'},
+  rsds:   {desc:'Surface Downwelling SW Radiation',unit:'W/m²',     table:'Amon',  cat:'atmos'},
+  rlut:   {desc:'TOA Outgoing LW Radiation',       unit:'W/m²',     table:'Amon',  cat:'atmos'},
+  zg:     {desc:'Geopotential Height (3-D)',        unit:'m',        table:'Amon',  cat:'atmos'},
+};
+
+const EXPERIMENT_INFO = {
+  historical: {label:'Historical (1850–2014)',  ymin:1850, ymax:2014, ydefault:[2000,2000]},
+  ssp126:     {label:'SSP1-2.6  (2015–2100)',   ymin:2015, ymax:2100, ydefault:[2050,2050]},
+  ssp245:     {label:'SSP2-4.5  (2015–2100)',   ymin:2015, ymax:2100, ydefault:[2050,2050]},
+  ssp370:     {label:'SSP3-7.0  (2015–2100)',   ymin:2015, ymax:2100, ydefault:[2050,2050]},
+  ssp585:     {label:'SSP5-8.5  (2015–2100)',   ymin:2015, ymax:2100, ydefault:[2050,2050]},
+};
+
+const CAT_META = {
+  ocean: {label:'🌊 Ocean',      color:'#38bdf8'},
+  ice:   {label:'🧊 Sea Ice',    color:'#a5f3fc'},
+  atmos: {label:'🌤 Atmosphere', color:'#86efac'},
+};
+
+// State
+let downloadedVars  = {};          // {var: {models, plot_models, ...}}
+let currentVar      = null;
+let currentModels   = [];
+let currentIdx      = -1;
+let dlVar           = null;
+let dlExperiment    = 'historical'; // currently selected experiment
+let availableModels = [];           // from catalog query
+let dlSource        = null;         // active EventSource
+
+// ─── Init ─────────────────────────────────────────────────────────────────
+async function init() {
+  buildExperimentButtons();
+  await refreshVars('historical');   // refreshVars now calls buildVarTabs + buildDlVarSelector + buildVarTable
+}
+
+function buildExperimentButtons() {
+  const grp = document.getElementById('exp-btn-group');
+  grp.innerHTML = '';
+  Object.entries(EXPERIMENT_INFO).forEach(([exp, info]) => {
+    const btn = document.createElement('button');
+    btn.id = 'exp-btn-'+exp;
+    btn.className = 'btn exp-btn' + (exp === dlExperiment ? ' active' : '');
+    btn.textContent = info.label;
+    btn.onclick = () => selectExperiment(exp);
+    grp.appendChild(btn);
+  });
+  // Show hint for current
+  updateExpHint();
+}
+
+function updateExpHint() {
+  const info = EXPERIMENT_INFO[dlExperiment];
+  const hint = document.getElementById('exp-hint');
+  if (hint && info) {
+    const notes = {
+      historical: 'Observed forcing 1850–2014. Available for most models.',
+      ssp126:     'Sustainability pathway (low emissions). Paris Agreement target.',
+      ssp245:     'Middle of the road scenario (moderate emissions).',
+      ssp370:     'Regional rivalry scenario (high emissions).',
+      ssp585:     'Fossil-fueled development (very high emissions).',
+    };
+    hint.textContent = notes[dlExperiment] || '';
+  }
+}
+
+async function refreshVars(experiment) {
+  const exp = experiment || dlExperiment || 'historical';
+  try {
+    const r = await fetch(`${API}/api/vars?experiment=${exp}`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    downloadedVars = await r.json();
+  } catch(e) {
+    console.warn('Server not reachable:', e);
+    downloadedVars = {};
+  }
+  buildVarTabs();
+  buildDlVarSelector();   // always refresh status badges on var cards
+  buildVarTable();
+  // Select first available var if none selected yet
+  const vars = Object.keys(downloadedVars);
+  if (vars.length && !currentVar) selectVar(vars[0]);
+}
+
+// ─── Navigation ───────────────────────────────────────────────────────────
+function showPage(p) {
+  document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('page-'+p).classList.add('active');
+  document.getElementById('nav-'+p).classList.add('active');
+  if (p === 'grid') renderGrid();
+}
+
+// ─── Variable tabs ─────────────────────────────────────────────────────────
+function buildVarTabs() {
+  const cont = document.getElementById('var-tabs');
+  cont.innerHTML = '<div class="nav-label">Downloaded Variables</div>';
+  const vars = Object.keys(downloadedVars);
+  if (vars.length === 0) {
+    cont.innerHTML += '<div style="padding:8px 16px;font-size:.78rem;color:var(--muted)">None yet — use Download tab</div>';
+    return;
+  }
+  vars.forEach(v => {
+    const info = downloadedVars[v];
+    const tab  = document.createElement('div');
+    tab.className = `var-tab${v === currentVar ? ' active' : ''}`;
+    tab.id = 'vtab-'+v;
+    tab.innerHTML = `<span>${v}</span><span class="var-badge">${info.n_models}M</span>`;
+    tab.onclick = () => selectVar(v);
+    cont.appendChild(tab);
+  });
+}
+
+function selectVar(v) {
+  currentVar = v;
+  const info = downloadedVars[v] || {};
+  currentModels = info.plot_models || info.models || [];
+  currentIdx = -1;
+
+  // Update tabs
+  document.querySelectorAll('.var-tab').forEach(el => el.classList.remove('active'));
+  const tab = document.getElementById('vtab-'+v);
+  if (tab) tab.classList.add('active');
+
+  // Rebuild model list
+  buildModelList();
+  // Auto-select first model
+  if (currentModels.length > 0) selectModel(currentModels[0]);
+
+  // Update grid title
+  document.getElementById('grid-title').textContent =
+    `All Models — ${v}  (${currentModels.length} with plots)`;
+}
+
+// ─── Model list ────────────────────────────────────────────────────────────
+function buildModelList() {
+  const cont = document.getElementById('model-list');
+  cont.innerHTML = '';
+  currentModels.forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'model-item';
+    el.id = 'mi-'+m;
+    el.innerHTML = `<div class="dot"></div>${m}`;
+    el.onclick = () => { selectModel(m); showPage('viewer'); };
+    cont.appendChild(el);
+  });
+  if (currentModels.length === 0) {
+    cont.innerHTML = '<div style="padding:12px 16px;font-size:.8rem;color:var(--muted)">No plots yet for this variable.</div>';
+  }
+}
+
+function filterModels(q) {
+  q = q.toLowerCase();
+  currentModels.forEach(m => {
+    const el = document.getElementById('mi-'+m);
+    if (el) el.style.display = m.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
+function selectModel(model) {
+  currentIdx = currentModels.indexOf(model);
+  document.querySelectorAll('.model-item').forEach(el => el.classList.remove('active'));
+  const mi = document.getElementById('mi-'+model);
+  if (mi) { mi.classList.add('active'); mi.scrollIntoView({block:'nearest'}); }
+
+  // Try experiment-tagged name first (new format), fall back to legacy
+  const expTag  = downloadedVars[currentVar]?.experiment || 'historical';
+  const imgUrl  = `${API}/plots/${model}_${expTag}_${currentVar}_surface.png?t=${Date.now()}`;
+  const img    = document.getElementById('main-map');
+  const ph     = document.getElementById('map-placeholder');
+  img.src = imgUrl;
+  img.style.display = 'block';
+  ph.style.display  = 'none';
+  img.classList.remove('zoomed');
+
+  const dlLink = document.getElementById('dl-link');
+  dlLink.href = imgUrl; dlLink.download = `${model}_${currentVar}_surface.png`;
+  dlLink.style.display = 'inline-flex';
+
+  document.getElementById('badge-res').style.display = 'inline-block';
+  document.getElementById('view-title').textContent = `${model} — ${currentVar}`;
+  const vinfo = VAR_INFO[currentVar] || {};
+  document.getElementById('view-sub').textContent =
+    `${vinfo.desc || currentVar} · surface annual mean · 1°×1° · Robinson projection`;
+  document.getElementById('stat-var').textContent   = currentVar;
+  document.getElementById('stat-model').textContent = model;
+  document.getElementById('stats').style.display    = 'flex';
+  document.getElementById('model-counter').textContent =
+    `${currentIdx+1} / ${currentModels.length}`;
+}
+
+function prevModel() {
+  if (!currentModels.length) return;
+  selectModel(currentModels[(currentIdx - 1 + currentModels.length) % currentModels.length]);
+}
+function nextModel() {
+  if (!currentModels.length) return;
+  selectModel(currentModels[(currentIdx + 1) % currentModels.length]);
+}
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'ArrowRight') nextModel();
+  if (e.key === 'ArrowLeft')  prevModel();
+});
+
+// ─── Grid ──────────────────────────────────────────────────────────────────
+function renderGrid() {
+  const grid = document.getElementById('model-grid');
+  grid.innerHTML = '';
+  (currentModels || []).forEach(m => {
+    const card = document.createElement('div');
+    card.className = 'grid-card';
+    card.innerHTML =
+      `<img class="grid-img" src="${API}/plots/${m}_${downloadedVars[currentVar]?.experiment||'historical'}_${currentVar}_surface.png" alt="${m}" loading="lazy">
+       <div class="grid-label">${m}</div>`;
+    card.onclick = () => { selectModel(m); showPage('viewer'); };
+    grid.appendChild(card);
+  });
+}
+
+// ─── Download Tab ──────────────────────────────────────────────────────────
+function buildDlVarSelector() {
+  const cont = document.getElementById('dl-var-selector');
+  cont.innerHTML = '';
+
+  // Build grouped by category
+  const groups = {};
+  Object.entries(VAR_INFO).forEach(([v, info]) => {
+    if (!groups[info.cat]) groups[info.cat] = [];
+    groups[info.cat].push([v, info]);
+  });
+
+  ['ocean', 'ice', 'atmos'].forEach(cat => {
+    if (!groups[cat]) return;
+    const meta = CAT_META[cat];
+
+    // Category header
+    const hdr = document.createElement('div');
+    hdr.style.cssText = `grid-column:1/-1;font-size:.75rem;font-weight:700;
+      color:${meta.color};letter-spacing:.06em;text-transform:uppercase;
+      padding:6px 0 2px;border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:2px`;
+    hdr.textContent = meta.label;
+    cont.appendChild(hdr);
+
+    groups[cat].forEach(([v, info]) => {
+      const hasData = !!downloadedVars[v];
+      const card = document.createElement('div');
+      card.className = `var-card${hasData ? ' has-data' : ''}`;
+      card.id = 'dlvc-'+v;
+      card.innerHTML = `
+        <div class="var-card-name" style="color:${meta.color}">${v}</div>
+        <div class="var-card-desc">${info.desc}</div>
+        <div class="var-card-unit">${info.unit} · ${info.table}</div>
+        <div class="var-card-status">${hasData ? '✅ ' + downloadedVars[v].n_models + ' models' : '⬜ Not downloaded'}</div>`;
+      card.onclick = () => {
+        document.querySelectorAll('.var-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        dlVar = v;
+        document.getElementById('dl-btn').disabled = false;
+        document.getElementById('query-btn').textContent = `🔍 Query Pangeo for "${v}"`;
+        document.getElementById('dl-model-select').style.display = 'none';
+        document.getElementById('sel-all-btn').style.display = 'none';
+        document.getElementById('clr-btn').style.display = 'none';
+        document.getElementById('model-query-status').textContent = '';
+        availableModels = [];
+      };
+      cont.appendChild(card);
+    });
+  });
+}
+
+function selectExperiment(exp) {
+  dlExperiment = exp;
+  // Highlight active button
+  document.querySelectorAll('.exp-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.getElementById('exp-btn-'+exp);
+  if (btn) btn.classList.add('active');
+  // Update year range inputs
+  const info = EXPERIMENT_INFO[exp];
+  const ys = document.getElementById('year-start');
+  const ye = document.getElementById('year-end');
+  ys.min = ye.min = info.ymin;
+  ys.max = ye.max = info.ymax;
+  ys.value = info.ydefault[0];
+  ye.value = info.ydefault[1];
+  // Reset model list since experiment changed
+  document.getElementById('dl-model-select').style.display = 'none';
+  document.getElementById('sel-all-btn').style.display = 'none';
+  document.getElementById('clr-btn').style.display = 'none';
+  document.getElementById('model-query-status').textContent = '';
+  availableModels = [];
+  updateExpHint();
+  // Reload downloaded vars for new experiment so status badges update
+  refreshVars(exp);
+}
+
+function buildVarTable() {
+  const tbody = document.getElementById('var-table-body');
+  tbody.innerHTML = '';
+  const catColors = {ocean:'#38bdf8', ice:'#a5f3fc', atmos:'#86efac'};
+  const catLabels = {ocean:'🌊 Ocean', ice:'🧊 Sea Ice', atmos:'🌤 Atmosphere'};
+  Object.entries(VAR_INFO).forEach(([v, info]) => {
+    const hasData = downloadedVars[v];
+    const status = hasData
+      ? `<span style="color:var(--success)">✅ ${hasData.n_models} models</span>`
+      : '<span style="color:var(--muted)">—</span>';
+    const catColor = catColors[info.cat] || 'var(--muted)';
+    const catLabel = catLabels[info.cat] || info.cat;
+    tbody.innerHTML += `<tr style="border-bottom:1px solid rgba(42,58,80,.4)">
+      <td style="padding:8px 10px;font-weight:700;color:${catColor}">${v}</td>
+      <td style="padding:8px 10px">${info.desc}</td>
+      <td style="padding:8px 10px;color:var(--accent2)">${info.unit}</td>
+      <td style="padding:8px 10px"><span class="badge badge-blue">${info.table}</span></td>
+      <td style="padding:8px 10px;font-size:.75rem;color:${catColor}">${catLabel}</td>
+      <td style="padding:8px 10px">${status}</td>
+    </tr>`;
+  });
+}
+
+async function queryModels() {
+  if (!dlVar) { alert('Please select a variable first.'); return; }
+  const btn = document.getElementById('query-btn');
+  btn.disabled = true; btn.textContent = '⏳ Querying…';
+  document.getElementById('model-query-status').textContent = `Querying Pangeo catalog (${dlExperiment})…`;
+  try {
+    const r = await fetch(`${API}/api/query?var=${dlVar}&experiment=${dlExperiment}`);
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    availableModels = d.available;
+    const sel = document.getElementById('dl-model-select');
+    sel.innerHTML = availableModels.map(m => {
+      const already = downloadedVars[dlVar]?.models?.includes(m);
+      return `<option value="${m}" style="${already ? 'color:var(--success)' : ''}">${m}${already ? ' ✓' : ''}</option>`;
+    }).join('');
+    sel.style.display = 'block';
+    document.getElementById('sel-all-btn').style.display = 'inline-flex';
+    document.getElementById('clr-btn').style.display = 'inline-flex';
+    document.getElementById('model-query-status').textContent =
+      `${availableModels.length} models found in Pangeo catalog (✓ = already downloaded)`;
+  } catch(e) {
+    document.getElementById('model-query-status').textContent = `Error: ${e.message}`;
+  }
+  btn.disabled = false; btn.textContent = `🔍 Query Pangeo for "${dlVar}"`;
+}
+
+function selectAllModels() {
+  const sel = document.getElementById('dl-model-select');
+  Array.from(sel.options).forEach(o => o.selected = true);
+}
+function clearModelSel() {
+  const sel = document.getElementById('dl-model-select');
+  Array.from(sel.options).forEach(o => o.selected = false);
+}
+
+function appendLog(msg, color) {
+  const box = document.getElementById('log-box');
+  const line = document.createElement('span');
+  if (color) line.style.color = color;
+  line.textContent = msg + '\n';
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('log-box').innerHTML = '';
+  document.getElementById('result-badges').style.display = 'none';
+  document.getElementById('prog-bar').style.width = '0';
+  document.getElementById('prog-status').textContent = '';
+}
+
+function startDownload() {
+  if (!dlVar) { alert('Please select a variable first.'); return; }
+  if (dlSource) { dlSource.close(); dlSource = null; }
+
+  const sel      = document.getElementById('dl-model-select');
+  const selected = Array.from(sel.selectedOptions).map(o => o.value);
+  const models   = selected.length ? selected.join(',') : 'all';
+  const skip     = document.getElementById('skip-existing').checked ? 'true' : 'false';
+  const yrStart  = parseInt(document.getElementById('year-start').value) || 2000;
+  const yrEnd    = parseInt(document.getElementById('year-end').value)   || 2000;
+  const yrEndClamped = Math.max(yrStart, yrEnd);   // ensure end ≥ start
+  const url      = `${API}/api/download?var=${dlVar}&models=${encodeURIComponent(models)}&skip=${skip}&year_start=${yrStart}&year_end=${yrEndClamped}&experiment=${dlExperiment}`;
+
+  clearLog();
+  appendLog(`Starting download: ${dlVar}  [${dlExperiment}]  ${yrStart}–${yrEndClamped}  (${models === 'all' ? 'all models' : selected.length + ' models selected'})`, '#f8fafc');
+  document.getElementById('dl-btn').disabled = true;
+  document.getElementById('dl-btn').textContent = '⏳ Downloading…';
+  document.getElementById('result-badges').style.display = 'none';
+
+  let lineCount = 0;
+  dlSource = new EventSource(url);
+
+  dlSource.addEventListener('log', e => {
+    const d = JSON.parse(e.data);
+    appendLog(d.msg);
+    lineCount++;
+    // Rough progress based on log volume
+    const prog = Math.min(lineCount / 200, 0.95);
+    document.getElementById('prog-bar').style.width = (prog * 100) + '%';
+    if (d.msg.includes('[') && d.msg.includes('/')) {
+      document.getElementById('prog-status').textContent = d.msg.trim();
+    }
+  });
+
+  dlSource.addEventListener('progress', e => {
+    const d = JSON.parse(e.data);
+    if (d.phase === 'download') {
+      appendLog(`\n✓ Download complete: ${d.result.ok?.length || 0} new, ${d.result.skipped?.length || 0} skipped, ${d.result.failed?.length || 0} failed`, '#22c55e');
+    }
+  });
+
+  dlSource.addEventListener('done', async e => {
+    const d = JSON.parse(e.data);
+    document.getElementById('prog-bar').style.width = '100%';
+    document.getElementById('prog-status').textContent = 'Done!';
+    appendLog(`\n✅ All done for ${d.var}!`, '#22c55e');
+    appendLog(`   Downloaded: ${d.ok}  Skipped: ${d.skipped}  Failed: ${d.failed}`, '#94a3b8');
+
+    const rb = document.getElementById('result-badges');
+    rb.style.display = 'flex';
+    rb.innerHTML = `
+      <span class="result-badge" style="background:rgba(34,197,94,.15);color:var(--success)">✅ ${d.ok} downloaded</span>
+      <span class="result-badge" style="background:rgba(59,158,202,.15);color:var(--accent)">↷ ${d.skipped} skipped</span>
+      <span class="result-badge" style="background:rgba(239,68,68,.15);color:var(--danger)">✗ ${d.failed} failed</span>
+    `;
+
+    dlSource.close(); dlSource = null;
+    document.getElementById('dl-btn').disabled = false;
+    document.getElementById('dl-btn').textContent = '🚀 Download + Regrid + Plot';
+
+    // Refresh vars and update sidebar — pass current experiment so status is correct
+    await refreshVars(dlExperiment);
+
+    // Auto-switch to new var's maps if it has plots
+    if (d.plot_models?.length > 0) {
+      selectVar(d.var);
+      appendLog(`\nSwitching to viewer → ${d.var} (${d.plot_models.length} models with plots)`, '#2dd4bf');
+    }
+  });
+
+  dlSource.addEventListener('error', e => {
+    try {
+      const d = JSON.parse(e.data);
+      appendLog(`\n❌ Error: ${d.msg}`, '#ef4444');
+    } catch {
+      appendLog('\n❌ Connection error or download failed.', '#ef4444');
+    }
+    dlSource.close(); dlSource = null;
+    document.getElementById('dl-btn').disabled = false;
+    document.getElementById('dl-btn').textContent = '🚀 Download + Regrid + Plot';
+  });
+}
+
+// ─── Boot ─────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
