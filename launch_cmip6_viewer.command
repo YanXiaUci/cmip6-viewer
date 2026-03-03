@@ -1,9 +1,8 @@
 #!/bin/bash
 # ──────────────────────────────────────────────────────────────────────────────
-# CMIP6 Ocean & Atmosphere Viewer — 双击启动 / Double-click to start
+# CMIP6 Ocean & Atmosphere Viewer — Double-click to start
 #
-# macOS 第一次使用：右键点击本文件 → 打开 → 打开
-# First time on macOS: right-click → Open → Open
+# First time on macOS: right-click this file → Open → Open
 # ──────────────────────────────────────────────────────────────────────────────
 
 # Always run from the folder where this script lives
@@ -34,7 +33,7 @@ if [ -z "$PY" ]; then
   echo "   Please install Python from https://www.python.org"
   echo "   or via Homebrew:  brew install python"
   echo ""
-  read -p "Press Enter to exit…"
+  read -p "Press Enter to exit..."
   exit 1
 fi
 
@@ -46,7 +45,7 @@ VENV="$SCRIPT_DIR/.venv_cmip6"
 
 if [ ! -f "$VENV/bin/activate" ]; then
   echo ""
-  echo "⏳  Creating virtual environment (first-run only, ~1 min)…"
+  echo "⏳  Creating virtual environment (first-run only, ~1 min)..."
   "$PY" -m venv "$VENV" || { echo "❌  Failed to create venv."; exit 1; }
 fi
 
@@ -55,13 +54,13 @@ VENV_PY="$VENV/bin/python"
 
 # ── 3. Install / update dependencies ──────────────────────────────────────
 echo ""
-echo "⏳  Checking / installing dependencies…"
+echo "⏳  Checking / installing dependencies..."
 "$VENV_PY" -m pip install --quiet --upgrade pip
 "$VENV_PY" -m pip install --quiet -r requirements.txt
 
 # Quick sanity check
 if ! "$VENV_PY" -c "import xarray, zarr, intake, cartopy" 2>/dev/null; then
-  echo "⚠️   Core packages missing — running full install (this may take a few minutes)…"
+  echo "⚠️   Core packages missing — running full install (this may take a few minutes)..."
   "$VENV_PY" -m pip install -r requirements.txt
 fi
 

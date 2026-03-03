@@ -37,7 +37,7 @@ git clone https://github.com/YanXiaUci/cmip6-viewer.git
 cd cmip6-viewer
 
 # 2. Double-click the launcher  ← easiest way
-open "启动 CMIP6 Viewer.command"
+open launch_cmip6_viewer.command
 
 # OR run manually:
 python3 -m venv .venv_cmip6
@@ -96,7 +96,7 @@ cmip6-viewer/
 ├── cmip6_download.py        # Download + regrid pipeline
 ├── CMIP6_Viewer_App.html    # Web UI (served by the server)
 ├── requirements.txt         # Python dependencies
-├── 启动 CMIP6 Viewer.command # macOS double-click launcher
+├── launch_cmip6_viewer.command  # macOS double-click launcher
 └── cmip6_zarr/              # Created on first download (gitignored)
     ├── {var}_1deg/          # Regridded 1°×1° zarr stores
     ├── {var}_raw/           # Native-grid zarr (can be deleted to save space)
